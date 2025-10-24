@@ -1,0 +1,599 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Observatorio de Transparencia Energética: Análisis profundo de dependencia, contratos y sostenibilidad en ciudades andaluzas">
+    <title>Observatorio Energético Andalucía - Transparencia & Análisis</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700;900&display=swap');
+        
+        * { font-family: 'Inter', sans-serif; }
+        
+        .gradient-bg {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+        
+        .glass-effect {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+        }
+        
+        .stat-card {
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+        
+        .stat-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+        }
+        
+        .alert-critical {
+            animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+        }
+        
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: .7; }
+        }
+        
+        .chart-container {
+            min-height: 400px;
+            background: white;
+            border-radius: 12px;
+            padding: 20px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+        }
+        
+        .metric-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 6px 12px;
+            border-radius: 20px;
+            font-size: 0.875rem;
+            font-weight: 600;
+        }
+        
+        .badge-danger { background: #FEE2E2; color: #DC2626; }
+        .badge-warning { background: #FEF3C7; color: #D97706; }
+        .badge-success { background: #D1FAE5; color: #059669; }
+        
+        .timeline-item {
+            position: relative;
+            padding-left: 40px;
+            padding-bottom: 30px;
+        }
+        
+        .timeline-item::before {
+            content: '';
+            position: absolute;
+            left: 8px;
+            top: 8px;
+            bottom: -30px;
+            width: 2px;
+            background: linear-gradient(to bottom, #667eea, #764ba2);
+        }
+        
+        .timeline-dot {
+            position: absolute;
+            left: 0;
+            top: 0;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: #667eea;
+            border: 3px solid white;
+            box-shadow: 0 0 0 4px rgba(102, 126, 234, 0.2);
+        }
+    </style>
+</head>
+<body class="bg-gray-50">
+    
+    <!-- Hero Header -->
+    <header class="gradient-bg text-white">
+        <nav class="container mx-auto px-6 py-4">
+            <div class="flex items-center justify-between">
+                <div class="flex items-center space-x-4">
+                    <i class="fas fa-bolt text-3xl"></i>
+                    <div>
+                        <h1 class="text-2xl font-bold">Observatorio Energético</h1>
+                        <p class="text-sm opacity-90">Andalucía 2025</p>
+                    </div>
+                </div>
+                <div class="flex items-center space-x-4">
+                    <button id="theme-toggle" class="px-4 py-2 bg-white/20 rounded-lg hover:bg-white/30 transition">
+                        <i class="fas fa-moon"></i>
+                    </button>
+                    <select id="lang" class="px-4 py-2 bg-white/20 rounded-lg border-0 text-white">
+                        <option value="es">🇪🇸 ES</option>
+                        <option value="en">🇬🇧 EN</option>
+                    </select>
+                </div>
+            </div>
+        </nav>
+        
+        <div class="container mx-auto px-6 py-16">
+            <div class="max-w-4xl">
+                <h2 class="text-5xl font-black mb-4 leading-tight">
+                    Transparencia Energética<br>en Tiempo Real
+                </h2>
+                <p class="text-xl mb-8 opacity-90">
+                    Análisis avanzado de dependencia energética, contratos públicos y sostenibilidad.
+                    Detectamos anomalías, comparamos con estándares internacionales y promovemos la rendición de cuentas.
+                </p>
+                <div class="flex flex-wrap gap-4">
+                    <a href="#dashboard" class="px-6 py-3 bg-white text-purple-600 font-semibold rounded-lg hover:shadow-lg transition">
+                        <i class="fas fa-chart-line mr-2"></i>Dashboard
+                    </a>
+                    <a href="#dependency" class="px-6 py-3 bg-purple-800 text-white font-semibold rounded-lg hover:bg-purple-900 transition">
+                        <i class="fas fa-link mr-2"></i>Análisis de Dependencia
+                    </a>
+                    <a href="#api" class="px-6 py-3 bg-purple-800 text-white font-semibold rounded-lg hover:bg-purple-900 transition">
+                        <i class="fas fa-code mr-2"></i>API Pública
+                    </a>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Alert Banner -->
+    <div id="alert-banner" class="bg-red-600 text-white py-3 px-6 hidden">
+        <div class="container mx-auto flex items-center justify-between">
+            <div class="flex items-center space-x-3">
+                <i class="fas fa-exclamation-triangle text-xl"></i>
+                <span id="alert-text" class="font-semibold"></span>
+            </div>
+            <button onclick="document.getElementById('alert-banner').classList.add('hidden')" class="text-white hover:text-gray-200">
+                <i class="fas fa-times"></i>
+            </button>
+        </div>
+    </div>
+
+    <main class="container mx-auto px-6 py-12">
+        
+        <!-- City Selector -->
+        <div class="mb-8">
+            <label class="block text-sm font-semibold text-gray-700 mb-2">Selecciona Ciudad</label>
+            <select id="city-select" class="w-full md:w-96 px-4 py-3 border-2 border-gray-200 rounded-lg focus:border-purple-500 focus:outline-none">
+                <option value="all">📊 Vista Global - Todas las Ciudades</option>
+                <option value="Almería">Almería</option>
+                <option value="Cádiz">Cádiz</option>
+                <option value="Córdoba">Córdoba</option>
+                <option value="Granada">Granada</option>
+                <option value="Huelva">Huelva</option>
+                <option value="Jaén">Jaén</option>
+                <option value="Málaga">Málaga</option>
+                <option value="Sevilla">Sevilla</option>
+            </select>
+        </div>
+
+        <!-- Key Metrics Dashboard -->
+        <section id="dashboard" class="mb-16">
+            <h2 class="text-3xl font-bold text-gray-800 mb-6">
+                <i class="fas fa-tachometer-alt text-purple-600"></i>
+                Indicadores Clave
+            </h2>
+            
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+                <div class="stat-card bg-white p-6 rounded-xl shadow-sm">
+                    <div class="flex items-center justify-between mb-4">
+                        <i class="fas fa-euro-sign text-3xl text-blue-500"></i>
+                        <span id="metric-total-badge" class="metric-badge badge-success">+12%</span>
+                    </div>
+                    <h3 class="text-gray-500 text-sm font-semibold mb-1">Inversión Total</h3>
+                    <p id="metric-total" class="text-3xl font-bold text-gray-800">0 €</p>
+                    <p class="text-sm text-gray-500 mt-2">Contratos 2020-2025</p>
+                </div>
+
+                <div class="stat-card bg-white p-6 rounded-xl shadow-sm">
+                    <div class="flex items-center justify-between mb-4">
+                        <i class="fas fa-users text-3xl text-green-500"></i>
+                        <span id="metric-capita-badge" class="metric-badge badge-warning">↑ 8%</span>
+                    </div>
+                    <h3 class="text-gray-500 text-sm font-semibold mb-1">€ por Habitante</h3>
+                    <p id="metric-capita" class="text-3xl font-bold text-gray-800">0 €</p>
+                    <p class="text-sm text-gray-500 mt-2">Promedio regional</p>
+                </div>
+
+                <div class="stat-card bg-white p-6 rounded-xl shadow-sm">
+                    <div class="flex items-center justify-between mb-4">
+                        <i class="fas fa-building text-3xl text-purple-500"></i>
+                        <span id="metric-providers-badge" class="metric-badge badge-danger">! Alto</span>
+                    </div>
+                    <h3 class="text-gray-500 text-sm font-semibold mb-1">Concentración Mercado</h3>
+                    <p id="metric-providers" class="text-3xl font-bold text-gray-800">0%</p>
+                    <p class="text-sm text-gray-500 mt-2">Top 3 empresas</p>
+                </div>
+
+                <div class="stat-card bg-white p-6 rounded-xl shadow-sm">
+                    <div class="flex items-center justify-between mb-4">
+                        <i class="fas fa-exclamation-circle text-3xl text-red-500"></i>
+                        <span id="metric-anomalies-badge" class="metric-badge badge-danger alert-critical">!</span>
+                    </div>
+                    <h3 class="text-gray-500 text-sm font-semibold mb-1">Anomalías Detectadas</h3>
+                    <p id="metric-anomalies" class="text-3xl font-bold text-gray-800">0</p>
+                    <p class="text-sm text-gray-500 mt-2">Requieren atención</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- Dependency Analysis Section -->
+        <section id="dependency" class="mb-16">
+            <h2 class="text-3xl font-bold text-gray-800 mb-6">
+                <i class="fas fa-project-diagram text-purple-600"></i>
+                Análisis de Dependencia Energética
+            </h2>
+            
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                <div class="chart-container">
+                    <h3 class="text-xl font-bold text-gray-700 mb-4">Concentración de Proveedores</h3>
+                    <div id="chart-provider-concentration"></div>
+                    <div class="mt-4 p-4 bg-yellow-50 border-l-4 border-yellow-400 rounded">
+                        <p class="text-sm text-yellow-800">
+                            <i class="fas fa-info-circle mr-2"></i>
+                            <strong>Riesgo Detectado:</strong> Alta concentración puede indicar monopolio o falta de competencia.
+                        </p>
+                    </div>
+                </div>
+
+                <div class="chart-container">
+                    <h3 class="text-xl font-bold text-gray-700 mb-4">Índice Herfindahl-Hirschman (HHI)</h3>
+                    <div id="chart-hhi"></div>
+                    <div class="mt-4 p-4 bg-blue-50 border-l-4 border-blue-400 rounded">
+                        <p class="text-sm text-blue-800">
+                            <i class="fas fa-chart-bar mr-2"></i>
+                            HHI > 2500 = Mercado altamente concentrado<br>
+                            HHI 1500-2500 = Concentración moderada<br>
+                            HHI < 1500 = Mercado competitivo
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- International Comparison -->
+        <section id="international" class="mb-16">
+            <h2 class="text-3xl font-bold text-gray-800 mb-6">
+                <i class="fas fa-globe-europe text-purple-600"></i>
+                Comparativa Internacional
+            </h2>
+            
+            <div class="chart-container mb-6">
+                <h3 class="text-xl font-bold text-gray-700 mb-4">€/Habitante vs Ciudades Europeas Similares</h3>
+                <div id="chart-international"></div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <div class="bg-white p-6 rounded-xl shadow-sm border-l-4 border-green-500">
+                    <h4 class="font-bold text-gray-700 mb-2">
+                        <i class="fas fa-check-circle text-green-500 mr-2"></i>
+                        Mejor Práctica
+                    </h4>
+                    <p class="text-sm text-gray-600">
+                        <strong>Ámsterdam:</strong> 45€/hab con 80% iluminación LED y renovables
+                    </p>
+                </div>
+                <div class="bg-white p-6 rounded-xl shadow-sm border-l-4 border-yellow-500">
+                    <h4 class="font-bold text-gray-700 mb-2">
+                        <i class="fas fa-exclamation-triangle text-yellow-500 mr-2"></i>
+                        Promedio EU
+                    </h4>
+                    <p class="text-sm text-gray-600">
+                        <strong>60-75€/hab</strong> en ciudades de tamaño similar (200k-500k habitantes)
+                    </p>
+                </div>
+                <div class="bg-white p-6 rounded-xl shadow-sm border-l-4 border-red-500">
+                    <h4 class="font-bold text-gray-700 mb-2">
+                        <i class="fas fa-times-circle text-red-500 mr-2"></i>
+                        Punto de Alerta
+                    </h4>
+                    <p class="text-sm text-gray-600">
+                        Inversión >100€/hab sin mejora en eficiencia requiere investigación
+                    </p>
+                </div>
+            </div>
+        </section>
+
+        <!-- Advanced Analytics -->
+        <section id="analytics" class="mb-16">
+            <h2 class="text-3xl font-bold text-gray-800 mb-6">
+                <i class="fas fa-brain text-purple-600"></i>
+                Análisis Avanzado con Machine Learning
+            </h2>
+            
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                <div class="chart-container">
+                    <h3 class="text-xl font-bold text-gray-700 mb-4">Detección de Anomalías</h3>
+                    <div id="chart-anomalies"></div>
+                </div>
+
+                <div class="chart-container">
+                    <h3 class="text-xl font-bold text-gray-700 mb-4">Predicción de Tendencias</h3>
+                    <div id="chart-predictions"></div>
+                </div>
+            </div>
+
+            <div class="mt-8 bg-white p-6 rounded-xl shadow-sm">
+                <h3 class="text-xl font-bold text-gray-700 mb-4">
+                    <i class="fas fa-exclamation-triangle text-red-600 mr-2"></i>
+                    Contratos que Requieren Revisión
+                </h3>
+                <div id="anomaly-table" class="overflow-x-auto"></div>
+            </div>
+        </section>
+
+        <!-- Sustainability Metrics -->
+        <section id="sustainability" class="mb-16">
+            <h2 class="text-3xl font-bold text-gray-800 mb-6">
+                <i class="fas fa-leaf text-purple-600"></i>
+                Impacto Ambiental y Sostenibilidad
+            </h2>
+            
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                <div class="chart-container">
+                    <h3 class="text-xl font-bold text-gray-700 mb-4">Estimación CO₂ Ahorrado (LED)</h3>
+                    <div id="chart-co2"></div>
+                </div>
+
+                <div class="chart-container">
+                    <h3 class="text-xl font-bold text-gray-700 mb-4">Eficiencia Energética</h3>
+                    <div id="chart-efficiency"></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Interactive Map -->
+        <section id="map-section" class="mb-16">
+            <h2 class="text-3xl font-bold text-gray-800 mb-6">
+                <i class="fas fa-map-marked-alt text-purple-600"></i>
+                Mapa de Inversión Regional
+            </h2>
+            
+            <div class="chart-container">
+                <div id="map-interactive" class="h-[500px] rounded-lg overflow-hidden"></div>
+            </div>
+        </section>
+
+        <!-- Timeline of Changes -->
+        <section id="timeline" class="mb-16">
+            <h2 class="text-3xl font-bold text-gray-800 mb-6">
+                <i class="fas fa-history text-purple-600"></i>
+                Línea Temporal de Cambios Significativos
+            </h2>
+            
+            <div class="bg-white p-8 rounded-xl shadow-sm">
+                <div id="timeline-content" class="space-y-8"></div>
+            </div>
+        </section>
+
+        <!-- API & Transparency -->
+        <section id="api" class="mb-16">
+            <h2 class="text-3xl font-bold text-gray-800 mb-6">
+                <i class="fas fa-code text-purple-600"></i>
+                API Pública & Transparencia Total
+            </h2>
+            
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                <div class="bg-gray-900 text-white p-6 rounded-xl">
+                    <h3 class="text-xl font-bold mb-4">
+                        <i class="fas fa-terminal mr-2"></i>
+                        Endpoints Disponibles
+                    </h3>
+                    <pre class="text-sm bg-gray-800 p-4 rounded overflow-x-auto"><code>GET /api/v1/contratos
+GET /api/v1/contratos/{ciudad}
+GET /api/v1/anomalias
+GET /api/v1/estadisticas
+GET /api/v1/dependencia
+GET /api/v1/comparativa-internacional</code></pre>
+                    <button class="mt-4 px-4 py-2 bg-purple-600 hover:bg-purple-700 rounded-lg font-semibold transition">
+                        <i class="fas fa-book mr-2"></i>
+                        Ver Documentación
+                    </button>
+                </div>
+
+                <div class="bg-white p-6 rounded-xl shadow-sm">
+                    <h3 class="text-xl font-bold text-gray-700 mb-4">
+                        <i class="fas fa-download mr-2"></i>
+                        Exportar Datos
+                    </h3>
+                    <p class="text-gray-600 mb-4">
+                        Descarga datasets completos con toda la información procesada y verificada.
+                    </p>
+                    <div class="space-y-3">
+                        <button id="btn-export-json" class="w-full px-4 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition">
+                            <i class="fas fa-file-code mr-2"></i>
+                            Descargar JSON
+                        </button>
+                        <button id="btn-export-csv" class="w-full px-4 py-3 bg-green-600 text-white rounded-lg hover:bg-green-700 transition">
+                            <i class="fas fa-file-csv mr-2"></i>
+                            Descargar CSV
+                        </button>
+                        <button id="btn-export-report" class="w-full px-4 py-3 bg-purple-600 text-white rounded-lg hover:bg-purple-700 transition">
+                            <i class="fas fa-file-pdf mr-2"></i>
+                            Generar Informe PDF
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Citizen Participation -->
+        <section id="participation" class="mb-16">
+            <h2 class="text-3xl font-bold text-gray-800 mb-6">
+                <i class="fas fa-users text-purple-600"></i>
+                Participación Ciudadana
+            </h2>
+            
+            <div class="bg-gradient-to-r from-purple-600 to-blue-600 text-white p-8 rounded-xl shadow-lg">
+                <h3 class="text-2xl font-bold mb-4">Reporta Incidencias o Sospechas</h3>
+                <p class="mb-6 opacity-90">
+                    Tu reporte será enviado de forma segura a nuestro backend para análisis y seguimiento.
+                </p>
+                
+                <form id="report-form" class="space-y-4">
+                    <div>
+                        <label class="block text-sm font-semibold mb-2">Ciudad</label>
+                        <select id="report-city" class="w-full px-4 py-3 text-gray-800 rounded-lg" required>
+                            <option value="">Selecciona ciudad...</option>
+                            <option value="Almería">Almería</option>
+                            <option value="Cádiz">Cádiz</option>
+                            <option value="Córdoba">Córdoba</option>
+                            <option value="Granada">Granada</option>
+                            <option value="Huelva">Huelva</option>
+                            <option value="Jaén">Jaén</option>
+                            <option value="Málaga">Málaga</option>
+                            <option value="Sevilla">Sevilla</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-semibold mb-2">Ubicación (opcional)</label>
+                        <input type="text" id="report-location" placeholder="Calle, barrio o zona..." class="w-full px-4 py-3 text-gray-800 rounded-lg">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-semibold mb-2">Descripción</label>
+                        <textarea id="report-description" rows="4" placeholder="Describe la incidencia, sospecha o sugerencia..." class="w-full px-4 py-3 text-gray-800 rounded-lg" required></textarea>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-semibold mb-2">Categoría</label>
+                        <select id="report-category" class="w-full px-4 py-3 text-gray-800 rounded-lg" required>
+                            <option value="">Selecciona...</option>
+                            <option value="anomaly">Sospecha de anomalía en contrato</option>
+                            <option value="incident">Incidencia técnica (luz apagada)</option>
+                            <option value="suggestion">Sugerencia de mejora</option>
+                            <option value="other">Otro</option>
+                        </select>
+                    </div>
+                    <button type="submit" class="w-full px-6 py-4 bg-white text-purple-600 font-bold rounded-lg hover:bg-gray-100 transition">
+                        <i class="fas fa-paper-plane mr-2"></i>
+                        Enviar Reporte
+                    </button>
+                </form>
+            </div>
+        </section>
+
+        <!-- About & Methodology -->
+        <section id="about" class="mb-16">
+            <h2 class="text-3xl font-bold text-gray-800 mb-6">
+                <i class="fas fa-info-circle text-purple-600"></i>
+                Metodología y Fuentes
+            </h2>
+            
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                <div class="bg-white p-6 rounded-xl shadow-sm">
+                    <h3 class="text-xl font-bold text-gray-700 mb-4">Fuentes de Datos</h3>
+                    <ul class="space-y-3 text-gray-600">
+                        <li class="flex items-start">
+                            <i class="fas fa-check text-green-500 mr-3 mt-1"></i>
+                            <span><strong>Plataforma de Contratación del Estado:</strong> Datos oficiales de licitaciones</span>
+                        </li>
+                        <li class="flex items-start">
+                            <i class="fas fa-check text-green-500 mr-3 mt-1"></i>
+                            <span><strong>INE:</strong> Datos de población oficiales 2025</span>
+                        </li>
+                        <li class="flex items-start">
+                            <i class="fas fa-check text-green-500 mr-3 mt-1"></i>
+                            <span><strong>Eurostat:</strong> Comparativas europeas</span>
+                        </li>
+                        <li class="flex items-start">
+                            <i class="fas fa-check text-green-500 mr-3 mt-1"></i>
+                            <span><strong>Portales de Transparencia Municipales:</strong> Datos complementarios</span>
+                        </li>
+                    </ul>
+                </div>
+
+                <div class="bg-white p-6 rounded-xl shadow-sm">
+                    <h3 class="text-xl font-bold text-gray-700 mb-4">Tecnología</h3>
+                    <ul class="space-y-3 text-gray-600">
+                        <li class="flex items-start">
+                            <i class="fas fa-robot text-purple-500 mr-3 mt-1"></i>
+                            <span><strong>Machine Learning:</strong> Isolation Forest, Random Forest para detección de anomalías</span>
+                        </li>
+                        <li class="flex items-start">
+                            <i class="fas fa-shield-alt text-blue-500 mr-3 mt-1"></i>
+                            <span><strong>Blockchain:</strong> Hash SHA-256 para integridad de datos</span>
+                        </li>
+                        <li class="flex items-start">
+                            <i class="fas fa-chart-line text-green-500 mr-3 mt-1"></i>
+                            <span><strong>Análisis Estadístico:</strong> HHI, desviaciones estándar, correlaciones</span>
+                        </li>
+                        <li class="flex items-start">
+                            <i class="fas fa-code text-orange-500 mr-3 mt-1"></i>
+                            <span><strong>Open Source:</strong> Código disponible en GitHub bajo licencia MIT</span>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+
+            <div class="mt-8 bg-purple-50 border-l-4 border-purple-600 p-6 rounded">
+                <p class="text-gray-700">
+                    <strong>Proyecto Open Source:</strong> Este observatorio es completamente transparente y de código abierto.
+                    Puedes revisar el código, sugerir mejoras o reportar issues en nuestro repositorio de GitHub.
+                    <a href="#" class="text-purple-600 font-semibold hover:underline ml-2">
+                        <i class="fab fa-github mr-1"></i>
+                        Ver en GitHub
+                    </a>
+                </p>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-gray-900 text-white py-12">
+        <div class="container mx-auto px-6">
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
+                <div>
+                    <h3 class="text-xl font-bold mb-4">
+                        <i class="fas fa-bolt mr-2"></i>
+                        Observatorio Energético
+                    </h3>
+                    <p class="text-gray-400">
+                        Promoviendo la transparencia y la rendición de cuentas en la gestión energética pública.
+                    </p>
+                </div>
+                <div>
+                    <h4 class="font-bold mb-4">Enlaces Rápidos</h4>
+                    <ul class="space-y-2 text-gray-400">
+                        <li><a href="#dashboard" class="hover:text-white transition">Dashboard</a></li>
+                        <li><a href="#dependency" class="hover:text-white transition">Análisis Dependencia</a></li>
+                        <li><a href="#api" class="hover:text-white transition">API</a></li>
+                        <li><a href="#about" class="hover:text-white transition">Metodología</a></li>
+                    </ul>
+                </div>
+                <div>
+                    <h4 class="font-bold mb-4">Síguenos</h4>
+                    <div class="flex space-x-4">
+                        <a href="#" class="w-10 h-10 bg-gray-800 rounded-full flex items-center justify-center hover:bg-purple-600 transition">
+                            <i class="fab fa-twitter"></i>
+                        </a>
+                        <a href="#" class="w-10 h-10 bg-gray-800 rounded-full flex items-center justify-center hover:bg-purple-600 transition">
+                            <i class="fab fa-github"></i>
+                        </a>
+                        <a href="#" class="w-10 h-10 bg-gray-800 rounded-full flex items-center justify-center hover:bg-purple-600 transition">
+                            <i class="fab fa-linkedin"></i>
+                        </a>
+                    </div>
+                    <div class="mt-4">
+                        <button id="btn-share" class="px-4 py-2 bg-purple-600 hover:bg-purple-700 rounded-lg transition">
+                            <i class="fas fa-share-alt mr-2"></i>
+                            Compartir
+                        </button>
+                    </div>
+                </div>
+            </div>
+            <div class="border-t border-gray-800 mt-8 pt-8 text-center text-gray-400">
+                <p>&copy; 2025 Observatorio Energético Andalucía | MIT License | Última actualización: <span id="last-update"></span></p>
+            </div>
+        </div>
+    </footer>
+
+    <script src="app.js"></script>
+</body>
+</html>
